@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notes</title>
+
+    <!-- ===== CSS (style.css merged) ===== -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Poppins", sans-serif;
+        }
+
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #ffd1dc, #ffe6f0);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 520px;
+            padding: 25px;
+            border-radius: 20px;
+            background: rgba(255,255,255,0.25);
+            backdrop-filter: blur(15px);
+            box-shadow: 0 20px 40px rgba(255,105,180,0.35);
+            animation: floatCard 4s ease-in-out infinite;
+        }
+
+        h1 {
+            text-align: center;
+            color: #ff4f9a;
+            margin-bottom: 10px;
+        }
+
+        #themeToggle {
+            width: 100%;
+            margin-bottom: 10px;
+            background: #ff85b3;
+        }
+
+        #searchInput {
+            width: 100%;
+            padding: 10px;
+            border-radius: 12px;
+            border: 1px solid #ffb6d5;
+            margin-bottom: 10px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #ffb6d5;
+        }
+
+        button {
+            margin-top: 10px;
+            padding: 12px;
+            width: 100%;
+            border-radius: 14px;
+            border: none;
+            background: linear-gradient(135deg, #ff4f9a, #ff85b3);
+            color: white;
+            cursor: pointer;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        #errorMsg {
+            text-align: center;
+            color: red;
+            margin-top: 5px;
+        }
+
+        .note {
+            background: linear-gradient(135deg, #fff0f7, #ffe3ef);
+            padding: 12px;
+            border-radius: 14px;
+            margin-top: 12px;
+            animation: popIn 0.4s ease;
+        }
+
+        .note small {
+            font-size: 11px;
+            color: gray;
+        }
+
+        .actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+        }
+
+        .actions button {
+            width: 48%;
+            padding: 8px;
+            font-size: 13px;
+        }
+
+        .actions button:first-child {
+            background: #4caf50;
+        }
+
+        .actions button:last-child {
+            background: #f44336;
+        }
+
+        .modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            display: none;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            width: 300px;
+        }
+
+        .dark {
+            background: linear-gradient(135deg, #2b001f, #4a0033);
+        }
+
+        .dark .container {
+            background: rgba(255,192,203,0.15);
+            color: white;
+        }
+
+        @keyframes floatCard {
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1>Notes</h1>
+
+    <button id="themeToggle">🌙 Toggle Mode</button>
+    <input type="text" id="searchInput" placeholder="Search notes...">
+
+    <textarea id="noteInput" placeholder="Write your note..."></textarea>
+    <button id="addNoteBtn">Add Note</button>
+
+    <p id="errorMsg"></p>
+    <div id="notesContainer"></div>
+</div>
+
+<!-- EDIT MODAL -->
+<div id="modal" class="modal">
+    <div class="modal-content">
+        <h3>Edit Note</h3>
+        <textarea id="editInput"></textarea>
+        <button onclick="saveEdit()">Save</button>
+    </div>
+</div>
+
+<!-- SOUND -->
+<audio id="addSound" src="https://www.soundjay.com/buttons/sounds/button-3.mp3"></audio>
+
+<!-- CONFETTI -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+<!-- ===== JS (script.js merged) ===== -->
+<script>
+    const noteInput = document.getElementById("noteInput");
+    const addNoteBtn = document.getElementById("addNoteBtn");
+    const notesContainer = document.getElementById("notesContainer");
+    const errorMsg = document.getElementById("errorMsg");
+    const addSound = document.getElementById("addSound");
+
+    let notes = JSON.parse(localStorage.getItem("notes")) || [];
+    let editIndex = null;
+
+    displayNotes();
+
+    addNoteBtn.addEventListener("click", () => {
+        const text = noteInput.value.trim();
+
+        if (text === "") {
+            errorMsg.textContent = "Note cannot be empty!";
+            return;
+        }
+
+        notes.push({ text, time: new Date().toLocaleString() });
+        localStorage.setItem("notes", JSON.stringify(notes));
+
+        noteInput.value = "";
+        errorMsg.textContent = "";
+
+        addSound.play();
+        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+
+        displayNotes();
+    });
+
+    function displayNotes() {
+        notesContainer.innerHTML = "";
+        notes.forEach((note, index) => {
+            const div = document.createElement("div");
+            div.className = "note";
+            div.innerHTML = `
+                <p>${note.text}</p>
+                <small>${note.time}</small>
+                <div class="actions">
+                    <button onclick="editNote(${index})">Edit</button>
+                    <button onclick="deleteNote(${index})">Delete</button>
+                </div>
+            `;
+            notesContainer.appendChild(div);
+        });
+    }
+
+    function deleteNote(index) {
+        notes.splice(index, 1);
+        localStorage.setItem("notes", JSON.stringify(notes));
+        displayNotes();
+    }
+
+    function editNote(index) {
+        editIndex = index;
+        editInput.value = notes[index].text;
+        modal.style.display = "flex";
+    }
+
+    function saveEdit() {
+        notes[editIndex].text = editInput.value;
+        localStorage.setItem("notes", JSON.stringify(notes));
+        modal.style.display = "none";
+        displayNotes();
+    }
+
+    searchInput.addEventListener("input", e => {
+        const value = e.target.value.toLowerCase();
+        document.querySelectorAll(".note").forEach(note => {
+            note.style.display = note.textContent.toLowerCase().includes(value)
+                ? "block" : "none";
+        });
+    });
+
+    themeToggle.onclick = () => {
+        document.body.classList.toggle("dark");
+    };
+</script>
+
+</body>
+</html>
